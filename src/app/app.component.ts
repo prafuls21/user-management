@@ -6,23 +6,27 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatListModule } from '@angular/material/list';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ThemePalette } from '@angular/material/core';
 import { LoadingService } from './core/services/loading.service';
+import { AuthService } from './core/services/auth.service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { CommonModule } from '@angular/common';
+
+const DARK_MODE_KEY = 'um_dark_mode';
 
 @Component({
   selector: 'app-root',
   standalone: true,
   imports: [
-    CommonModule,
     RouterOutlet,
     MatToolbarModule,
     MatButtonModule,
     MatIconModule,
     MatSidenavModule,
     MatListModule,
-    MatProgressSpinnerModule, RouterModule
+    MatTooltipModule,
+    MatProgressSpinnerModule,
+    RouterModule
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
@@ -30,17 +34,23 @@ import { CommonModule } from '@angular/common';
 export class AppComponent {
   title = 'User Management Dashboard';
   loadingService = inject(LoadingService);
-  darkMode = signal(false);
+  auth = inject(AuthService);
+  darkMode = signal(localStorage.getItem(DARK_MODE_KEY) === 'true');
   palette = signal<ThemePalette>('primary');
 
   constructor() {
     effect(() => {
       document.body.classList.toggle('dark-theme', this.darkMode());
+      localStorage.setItem(DARK_MODE_KEY, String(this.darkMode()));
       this.palette.set(this.darkMode() ? 'accent' : 'primary');
     });
   }
 
   toggleDarkMode() {
     this.darkMode.update(mode => !mode);
+  }
+
+  logout() {
+    this.auth.logout();
   }
 }

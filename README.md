@@ -12,6 +12,17 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+## Mock backend and demo accounts
+
+All data goes through `HttpClient` to `/api` (see `src/app/core/config/api.config.ts`). In development, `fakeBackendInterceptor` answers those requests and stores users in `localStorage`, so changes survive a page refresh. To use a real API, remove `fakeBackendInterceptor` from `src/app/app.config.ts` and point `API_URL` at your server.
+
+| Username | Password  | Role   | Access                         |
+|----------|-----------|--------|--------------------------------|
+| admin    | admin123  | admin  | View, add, edit, delete users  |
+| viewer   | viewer123 | viewer | Read-only                      |
+
+To reset the demo data, clear the `um_users` key in the browser's localStorage.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

@@ -1,5 +1,6 @@
 <!-- src/app/features/user-detail/user-detail.component.html -->
-<div class="user-detail-container" *ngIf="user">
+@if (user) {
+<div class="user-detail-container">
   <mat-card>
     <mat-card-header>
       <mat-card-title appHighlight="lightblue">{{ user.username }}</mat-card-title>
@@ -42,9 +43,12 @@
       <button mat-raised-button (click)="goBack()">
         <mat-icon>arrow_back</mat-icon> Back
       </button>
-      <button mat-raised-button color="primary" (click)="editUser()">
-        <mat-icon>edit</mat-icon> Edit
-      </button>
+      @if (auth.isAdmin()) {
+        <button mat-raised-button color="primary" (click)="editUser()">
+          <mat-icon>edit</mat-icon> Edit
+        </button>
+      }
     </mat-card-actions>
   </mat-card>
 </div>
+}

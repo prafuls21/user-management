@@ -1,20 +1,19 @@
 // src/app/features/user-detail/user-detail.component.ts
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { UserService } from '../../core/services/user.service';
-import { LoadingService } from '../../core/services/loading.service';
+import { AuthService } from '../../core/services/auth.service';
 import { HighlightDirective } from '../../core/directives/highlight.directive';
+import { User } from '../../core/interfaces/user.interface';
 
 @Component({
   selector: 'app-user-detail',
   standalone: true,
   imports: [
-    CommonModule,
     MatCardModule,
     MatButtonModule,
     MatIconModule,
@@ -25,14 +24,12 @@ import { HighlightDirective } from '../../core/directives/highlight.directive';
   styleUrl: './user-detail.component.scss'
 })
 export class UserDetailComponent implements OnInit {
-  user: any;
-  
-  constructor(
-    private route: ActivatedRoute,
-    private router: Router,
-    private userService: UserService,
-    private loadingService: LoadingService
-  ) {}
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private userService = inject(UserService);
+  auth = inject(AuthService);
+
+  user: User | null = null;
 
   ngOnInit() {
     const id = this.route.snapshot.paramMap.get('id');
@@ -42,17 +39,9 @@ export class UserDetailComponent implements OnInit {
   }
 
   loadUser(id: string) {
-    this.loadingService.show();
     this.userService.getUserById(id).subscribe({
-      next: (user) => {
-        this.user = user;
-        this.loadingService.hide();
-      },
-      error: (err) => {
-        console.error('Error loading user', err);
-        this.loadingService.hide();
-        this.router.navigate(['/users']);
-      }
+      next: (user) => this.user = user,
+      error: () => this.router.navigate(['/users'])
     });
   }
 
@@ -61,6 +50,8 @@ export class UserDetailComponent implements OnInit {
   }
 
   editUser() {
-    this.router.navigate(['/users', this.user.userid, 'edit']);
+    if (this.user) {
+      this.router.navigate(['/users', this.user.userid, 'edit']);
+    }
   }
 }

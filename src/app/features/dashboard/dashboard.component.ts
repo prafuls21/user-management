@@ -1,30 +1,37 @@
 // src/app/features/dashboard/dashboard.component.ts
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatGridListModule } from '@angular/material/grid-list';
+import { Observable, map } from 'rxjs';
 import { UserService } from '../../core/services/user.service';
-import { CommonModule } from '@angular/common';
+import { User } from '../../core/interfaces/user.interface';
 import { ActiveUserPipe } from '../../core/pipes/active-user.pipe';
 
-import { OnInit } from '@angular/core';
-import { Observable } from 'rxjs';
-import { User } from '../../core/interfaces/user.interface';
-import { InActiveUserPipe } from '../../core/pipes/inactive-user.pipe';
+export interface UserStats {
+  total: number;
+  active: number;
+  inactive: number;
+}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, MatCardModule, MatGridListModule, ActiveUserPipe,InActiveUserPipe],
+  imports: [AsyncPipe, MatCardModule, MatGridListModule],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
 })
-export class DashboardComponent implements OnInit {
-  users$!: Observable<User[]>;
+export class DashboardComponent {
+  private userService = inject(UserService);
+  private activeUserPipe = new ActiveUserPipe();
 
-  constructor(private userService: UserService) {}
+  stats$: Observable<UserStats> = this.userService.getUsers().pipe(map(users => this.toStats(users)));
 
-  ngOnInit(): void {
-    this.users$ = this.userService.getUsers();
+  private toStats(users: User[]): UserStats {
+    return {
+      total: users.length,
+      active: this.activeUserPipe.transform(users, true).length,
+      inactive: this.activeUserPipe.transform(users, false).length
+    };
   }
-
 }

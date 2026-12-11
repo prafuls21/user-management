@@ -11,9 +11,11 @@
       Show active only
     </mat-slide-toggle>
 
-    <button mat-raised-button color="primary" (click)="addUser()">
-      <mat-icon>add</mat-icon> Add User
-    </button>
+    @if (auth.isAdmin()) {
+      <button mat-raised-button color="primary" (click)="addUser()">
+        <mat-icon>add</mat-icon> Add User
+      </button>
+    }
   </div>
 
   <div class="table-container">
@@ -59,12 +61,14 @@
           <button mat-icon-button color="primary" (click)="viewUser(user.userid)" matTooltip="View">
             <mat-icon>visibility</mat-icon>
           </button>
-          <button mat-icon-button color="accent" (click)="editUser(user.userid)" matTooltip="Edit">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" (click)="deleteUser(user.userid)" matTooltip="Delete">
-            <mat-icon>delete</mat-icon>
-          </button>
+          @if (auth.isAdmin()) {
+            <button mat-icon-button color="accent" (click)="editUser(user.userid)" matTooltip="Edit">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button mat-icon-button color="warn" (click)="deleteUser(user)" matTooltip="Delete">
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
         </td>
       </ng-container>
 
@@ -74,6 +78,7 @@
 
     <mat-paginator 
       [length]="filteredData.length" 
+      [pageIndex]="pageIndex"
       [pageSize]="pageSize" 
       [pageSizeOptions]="pageSizeOptions" 
       (page)="onPageChange($event)"
