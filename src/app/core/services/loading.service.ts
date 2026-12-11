@@ -1,19 +1,17 @@
 // src/app/core/services/loading.service.ts
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class LoadingService {
-  private isLoading = signal(false);
+  private pending = signal(0);
+
+  readonly loading = computed(() => this.pending() > 0);
 
   show() {
-    this.isLoading.set(true);
+    this.pending.update(count => count + 1);
   }
 
   hide() {
-    this.isLoading.set(false);
-  }
-
-  get loading() {
-    return this.isLoading.asReadonly();
+    this.pending.update(count => Math.max(0, count - 1));
   }
 }

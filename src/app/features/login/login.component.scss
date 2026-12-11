@@ -1,0 +1,23 @@
+.login-container {
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+mat-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.hint {
+  margin-top: 16px;
+  font-size: 13px;
+  opacity: 0.8;
+}

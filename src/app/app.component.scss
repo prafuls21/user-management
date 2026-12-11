@@ -42,3 +42,10 @@ mat-sidenav {
   background-color: #303030;
   color: #fff;
 }
+.current-user {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin-right: 8px;
+}

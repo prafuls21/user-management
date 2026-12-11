@@ -1,84 +1,58 @@
 // src/app/features/user-list/user-list.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { UserListComponent } from './user-list.component';
-import { UserService } from '../../core/services/user.service';
-import { LoadingService } from '../../core/services/loading.service';
+import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { UserListComponent } from './user-list.component';
+import { UserService } from '../../core/services/user.service';
+import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmDialogService } from '../../core/dialogs/confirm-dialog/confirm-dialog.service';
 import { User } from '../../core/interfaces/user.interface';
-import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatSortModule } from '@angular/material/sort';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { FormsModule } from '@angular/forms';
-import { HighlightDirective } from '../../core/directives/highlight.directive';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ActiveUserPipe } from '../../core/pipes/active-user.pipe';
 
 describe('UserListComponent', () => {
   let component: UserListComponent;
   let fixture: ComponentFixture<UserListComponent>;
   let userService: jasmine.SpyObj<UserService>;
-  let loadingService: jasmine.SpyObj<LoadingService>;
   let router: jasmine.SpyObj<Router>;
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  const isAdmin = signal(true);
 
   const mockUsers: User[] = [
-    { userid: '1', username: 'user1', email: 'user1@test.com', mobile: 123, address: 'addr1', active: true },
-    { userid: '2', username: 'user2', email: 'user2@test.com', mobile: 456, address: 'addr2', active: false }
+    { userid: '1', username: 'user1', email: 'user1@test.com', mobile: 9000000000, address: 'addr1', active: true },
+    { userid: '2', username: 'user2', email: 'user2@test.com', mobile: 100000000000, address: 'addr2', active: false }
   ];
 
   beforeEach(async () => {
-    const userServiceSpy = jasmine.createSpyObj('UserService', ['getUsers', 'deleteUser']);
-    const loadingServiceSpy = jasmine.createSpyObj('LoadingService', ['show', 'hide']);
-    const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    userService = jasmine.createSpyObj('UserService', ['getUsers', 'deleteUser']);
+    router = jasmine.createSpyObj('Router', ['navigate']);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    userService.getUsers.and.returnValue(of(mockUsers));
 
     await TestBed.configureTestingModule({
-      imports: [
-        NoopAnimationsModule,
-        FormsModule,
-        MatTableModule,
-        MatPaginatorModule,
-        MatSortModule,
-        MatInputModule,
-        MatFormFieldModule,
-        MatButtonModule,
-        MatIconModule,
-        MatTooltipModule,
-        MatSlideToggleModule,
-        UserListComponent,
-        HighlightDirective,
-        ActiveUserPipe
-      ],
+      imports: [UserListComponent],
       providers: [
-        { provide: UserService, useValue: userServiceSpy },
-        { provide: LoadingService, useValue: loadingServiceSpy },
-        { provide: Router, useValue: routerSpy }
+        provideNoopAnimations(),
+        { provide: UserService, useValue: userService },
+        { provide: Router, useValue: router },
+        { provide: ConfirmDialogService, useValue: confirmDialog },
+        { provide: NotificationService, useValue: notifications },
+        { provide: AuthService, useValue: { isAdmin } }
       ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(UserListComponent);
     component = fixture.componentInstance;
-    userService = TestBed.inject(UserService) as jasmine.SpyObj<UserService>;
-    loadingService = TestBed.inject(LoadingService) as jasmine.SpyObj<LoadingService>;
-    router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
-
-    userService.getUsers.and.returnValue(of(mockUsers));
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+  afterEach(() => isAdmin.set(true));
 
   it('should load users on init', () => {
     expect(userService.getUsers).toHaveBeenCalled();
-    expect(loadingService.show).toHaveBeenCalled();
-    expect(loadingService.hide).toHaveBeenCalled();
     expect(component.dataSource).toEqual(mockUsers);
   });
 
@@ -92,8 +66,19 @@ describe('UserListComponent', () => {
   it('should search users', () => {
     component.searchTerm = 'user1';
     component.applyFilters();
-    expect(component.filteredData.length).toBe(1);
-    expect(component.filteredData[0].username).toBe('user1');
+    expect(component.filteredData.map(u => u.username)).toEqual(['user1']);
+  });
+
+  it('should sort numerically by mobile', () => {
+    component.onSortChange({ active: 'mobile', direction: 'desc' });
+    expect(component.filteredData.map(u => u.userid)).toEqual(['2', '1']);
+  });
+
+  it('should restore original order when sort is cleared', () => {
+    component.onSortChange({ active: 'username', direction: 'desc' });
+    expect(component.filteredData[0].username).toBe('user2');
+    component.onSortChange({ active: 'username', direction: '' });
+    expect(component.filteredData.map(u => u.userid)).toEqual(['1', '2']);
   });
 
   it('should navigate to user detail on view', () => {
@@ -101,10 +86,29 @@ describe('UserListComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/users', '1']);
   });
 
-  it('should delete user', () => {
+  it('should delete user after confirmation', () => {
+    confirmDialog.confirm.and.returnValue(of(true));
     userService.deleteUser.and.returnValue(of(true));
-    spyOn(window, 'confirm').and.returnValue(true);
-    component.deleteUser('1');
+    component.deleteUser(mockUsers[0]);
     expect(userService.deleteUser).toHaveBeenCalledWith('1');
+    expect(notifications.success).toHaveBeenCalled();
+    expect(userService.getUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it('should not delete user when confirmation is cancelled', () => {
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.deleteUser(mockUsers[0]);
+    expect(userService.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('should hide add, edit and delete actions for non-admins', () => {
+    isAdmin.set(false);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Add User');
+    const icons = Array.from(el.querySelectorAll('mat-icon')).map(i => i.textContent?.trim());
+    expect(icons).toContain('visibility');
+    expect(icons).not.toContain('edit');
+    expect(icons).not.toContain('delete');
   });
 });

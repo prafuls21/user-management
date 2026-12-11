@@ -1,93 +1,55 @@
 // src/app/features/user-edit/user-edit.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { UserEditComponent } from './user-edit.component';
 import { UserService } from '../../core/services/user.service';
-import { LoadingService } from '../../core/services/loading.service';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NotificationService } from '../../core/services/notification.service';
 import { User } from '../../core/interfaces/user.interface';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { ReactiveFormsModule } from '@angular/forms';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 describe('UserEditComponent', () => {
-  let component: UserEditComponent;
-  let fixture: ComponentFixture<UserEditComponent>;
   let userService: jasmine.SpyObj<UserService>;
-  let loadingService: jasmine.SpyObj<LoadingService>;
   let router: jasmine.SpyObj<Router>;
-  let route: ActivatedRoute;
+  let notifications: jasmine.SpyObj<NotificationService>;
 
   const mockUser: User = {
-    userid: '1',
-    username: 'testuser',
-    email: 'test@example.com',
-    mobile: 1234567890,
-    address: 'Test Address',
-    active: true
+    userid: '1', username: 'testuser', email: 'test@example.com', mobile: 1234567890, address: 'Test Address', active: true
   };
 
-  beforeEach(async () => {
-    const userServiceSpy = jasmine.createSpyObj('UserService', ['getUserById', 'addUser', 'updateUser']);
-    const loadingServiceSpy = jasmine.createSpyObj('LoadingService', ['show', 'hide']);
-    const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-
-    await TestBed.configureTestingModule({
-      imports: [
-        NoopAnimationsModule,
-        ReactiveFormsModule,
-        MatCardModule,
-        MatButtonModule,
-        MatIconModule,
-        MatInputModule,
-        MatFormFieldModule,
-        MatSlideToggleModule,
-        UserEditComponent
-      ],
+  function setup(id: string, urlSegments: string[]): ComponentFixture<UserEditComponent> {
+    TestBed.configureTestingModule({
+      imports: [UserEditComponent],
       providers: [
-        { provide: UserService, useValue: userServiceSpy },
-        { provide: LoadingService, useValue: loadingServiceSpy },
-        { provide: Router, useValue: routerSpy },
+        provideNoopAnimations(),
+        { provide: UserService, useValue: userService },
+        { provide: Router, useValue: router },
+        { provide: NotificationService, useValue: notifications },
         {
           provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: {
-                get: (key: string) => '1'
-              },
-              url: [{ path: 'edit' }]
-            }
-          }
+          useValue: { snapshot: { paramMap: { get: () => id }, url: urlSegments.map(path => ({ path })) } }
         }
       ]
-    }).compileComponents();
+    });
+    const fixture = TestBed.createComponent(UserEditComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
 
-    fixture = TestBed.createComponent(UserEditComponent);
-    component = fixture.componentInstance;
-    userService = TestBed.inject(UserService) as jasmine.SpyObj<UserService>;
-    loadingService = TestBed.inject(LoadingService) as jasmine.SpyObj<LoadingService>;
-    router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
-    route = TestBed.inject(ActivatedRoute);
-
+  beforeEach(() => {
+    userService = jasmine.createSpyObj('UserService', ['getUserById', 'addUser', 'updateUser']);
+    router = jasmine.createSpyObj('Router', ['navigate']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     userService.getUserById.and.returnValue(of(mockUser));
     userService.addUser.and.returnValue(of(mockUser));
     userService.updateUser.and.returnValue(of(mockUser));
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
   });
 
   it('should initialize form for existing user', () => {
+    const component = setup('1', ['users', '1', 'edit']).componentInstance;
     expect(component.isNewUser).toBeFalse();
     expect(component.userId).toBe('1');
-    expect(component.userForm.value).toEqual({
+    expect(component.userForm.getRawValue()).toEqual({
       username: mockUser.username,
       email: mockUser.email,
       mobile: mockUser.mobile.toString(),
@@ -96,84 +58,60 @@ describe('UserEditComponent', () => {
     });
   });
 
-  it('should initialize form for new user', () => {
-    const routeNewUser = {
-      snapshot: {
-        paramMap: {
-          get: (key: string) => 'new'
-        },
-        url: [{ path: 'new' }, { path: 'edit' }]
-      }
-    };
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      imports: [
-        NoopAnimationsModule,
-        ReactiveFormsModule,
-        MatCardModule,
-        MatButtonModule,
-        MatIconModule,
-        MatInputModule,
-        MatFormFieldModule,
-        MatSlideToggleModule,
-        UserEditComponent
-      ],
-      providers: [
-        { provide: UserService, useValue: userService },
-        { provide: LoadingService, useValue: loadingService },
-        { provide: Router, useValue: router },
-        { provide: ActivatedRoute, useValue: routeNewUser }
-      ]
-    }).compileComponents();
-
-    const newUserFixture = TestBed.createComponent(UserEditComponent);
-    const newUserComponent = newUserFixture.componentInstance;
-    newUserFixture.detectChanges();
-
-    expect(newUserComponent.isNewUser).toBeTrue();
-    expect(newUserComponent.userId).toBeNull();
-    expect(newUserComponent.userForm.value).toEqual({
-      username: '',
-      email: '',
-      mobile: '',
-      address: '',
-      active: true
-    });
+  it('should initialize empty form for new user', () => {
+    const component = setup('new', ['users', 'new', 'edit']).componentInstance;
+    expect(component.isNewUser).toBeTrue();
+    expect(component.userId).toBeNull();
+    expect(userService.getUserById).not.toHaveBeenCalled();
+    expect(component.userForm.getRawValue()).toEqual({ username: '', email: '', mobile: '', address: '', active: true });
   });
 
   it('should validate form', () => {
-    const form = component.userForm;
+    const form = setup('1', ['users', '1', 'edit']).componentInstance.userForm;
     expect(form.valid).toBeTrue();
 
-    form.get('username')?.setValue('');
-    expect(form.get('username')?.hasError('required')).toBeTrue();
+    form.controls.username.setValue('');
+    expect(form.controls.username.hasError('required')).toBeTrue();
     expect(form.valid).toBeFalse();
 
-    form.get('email')?.setValue('invalid');
-    expect(form.get('email')?.hasError('email')).toBeTrue();
+    form.controls.email.setValue('invalid');
+    expect(form.controls.email.hasError('email')).toBeTrue();
+
+    form.controls.mobile.setValue('12ab');
+    expect(form.controls.mobile.hasError('pattern')).toBeTrue();
   });
 
-  it('should update existing user', () => {
+  it('should update existing user with a numeric mobile', () => {
+    const component = setup('1', ['users', '1', 'edit']).componentInstance;
     component.onSubmit();
-    expect(userService.updateUser).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/users', '1']);
+    expect(userService.updateUser).toHaveBeenCalledWith(mockUser);
+    expect(notifications.success).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/users']);
   });
 
-  it('should add new user', () => {
-    component.isNewUser = true;
+  it('should add new user with a numeric mobile', () => {
+    const component = setup('new', ['users', 'new', 'edit']).componentInstance;
     component.userForm.setValue({
-      username: 'newuser',
-      email: 'new@example.com',
-      mobile: '9876543210',
-      address: 'New Address',
-      active: true
+      username: 'newuser', email: 'new@example.com', mobile: '9876543210', address: 'New Address', active: true
     });
     component.onSubmit();
-    expect(userService.addUser).toHaveBeenCalled();
+    expect(userService.addUser).toHaveBeenCalledWith({
+      username: 'newuser', email: 'new@example.com', mobile: 9876543210, address: 'New Address', active: true
+    });
+    expect(router.navigate).toHaveBeenCalledWith(['/users']);
+  });
+
+  it('should stay on the form when saving fails', () => {
+    userService.updateUser.and.returnValue(throwError(() => new Error('Conflict')));
+    const component = setup('1', ['users', '1', 'edit']).componentInstance;
+    component.onSubmit();
+    expect(component.saving).toBeFalse();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('should cancel and navigate back', () => {
+    const component = setup('1', ['users', '1', 'edit']).componentInstance;
     component.onCancel();
-    expect(router.navigate).toHaveBeenCalledWith(['/users', '1']);
+    expect(router.navigate).toHaveBeenCalledWith(['/users']);
   });
 });

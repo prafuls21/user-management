@@ -1,18 +1,20 @@
 // src/app/core/guards/auth.guard.ts
-import { Injectable } from '@angular/core';
-import { CanActivate, Router, UrlTree } from '@angular/router';
-import { Observable, of } from 'rxjs';
-import { delay, map } from 'rxjs/operators';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from '../services/auth.service';
+import { NotificationService } from '../services/notification.service';
 
-@Injectable({ providedIn: 'root' })
-export class AuthGuard implements CanActivate {
-  constructor(private router: Router) {}
+export const authGuard: CanActivateFn = (_route, state) => {
+  const auth = inject(AuthService);
+  return auth.isAuthenticated()
+    || inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+};
 
-  canActivate(): Observable<boolean | UrlTree> {
-    // Simulate auth check
-    return of(true).pipe(
-      delay(100),
-      map(isAuthenticated => isAuthenticated || this.router.createUrlTree(['/login']))
-    );
-  }
-}
+export const adminGuard: CanActivateFn = () => {
+  if (inject(AuthService).isAdmin()) return true;
+  inject(NotificationService).error('You do not have permission to perform this action');
+  return inject(Router).createUrlTree(['/users']);
+};
+
+export const guestGuard: CanActivateFn = () =>
+  !inject(AuthService).isAuthenticated() || inject(Router).createUrlTree(['/dashboard']);

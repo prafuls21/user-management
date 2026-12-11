@@ -1,6 +1,5 @@
 // src/app/features/user-list/user-list.component.ts
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -10,19 +9,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { UserService } from '../../core/services/user.service';
-import { LoadingService } from '../../core/services/loading.service';
 import { User } from '../../core/interfaces/user.interface';
 import { HighlightDirective } from '../../core/directives/highlight.directive';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FormsModule } from '@angular/forms';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { filter, switchMap } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmDialogService } from '../../core/dialogs/confirm-dialog/confirm-dialog.service';
 
 @Component({
   selector: 'app-user-list',
   standalone: true,
   imports: [
-    CommonModule,
     MatTableModule,
     MatPaginatorModule,
     MatSortModule,
@@ -31,7 +31,6 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
     MatButtonModule,
     MatIconModule,
     HighlightDirective,
-    MatProgressSpinnerModule,
     MatTooltipModule,
     FormsModule,
     MatSlideToggleModule
@@ -39,10 +38,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
   templateUrl: './user-list.component.html',
   styleUrl: './user-list.component.scss'
 })
-export class UserListComponent {
+export class UserListComponent implements OnInit {
   private userService = inject(UserService);
-  private loadingService = inject(LoadingService);
   private router = inject(Router);
+  private notifications = inject(NotificationService);
+  private confirmDialog = inject(ConfirmDialogService);
+  auth = inject(AuthService);
 
   displayedColumns: string[] = ['username', 'email', 'mobile', 'address', 'active', 'actions'];
   dataSource: User[] = [];
@@ -56,7 +57,7 @@ export class UserListComponent {
   pageSizeOptions = [5, 10, 25];
 
   // Sort
-  sortActive = '';
+  sortActive: keyof User | '' = '';
   sortDirection: 'asc' | 'desc' = 'asc';
 
   ngOnInit() {
@@ -64,17 +65,9 @@ export class UserListComponent {
   }
 
   loadUsers() {
-    this.loadingService.show();
-    this.userService.getUsers().subscribe({
-      next: (users) => {
-        this.dataSource = users;
-        this.applyFilters();
-        this.loadingService.hide();
-      },
-      error: (err) => {
-        console.error('Error loading users', err);
-        this.loadingService.hide();
-      }
+    this.userService.getUsers().subscribe(users => {
+      this.dataSource = users;
+      this.applyFilters();
     });
   }
 
@@ -98,20 +91,16 @@ export class UserListComponent {
     }
 
     // Apply sorting
-    if (this.sortActive) {
+    const sortKey = this.sortActive;
+    if (sortKey) {
+      const direction = this.sortDirection === 'asc' ? 1 : -1;
       result.sort((a, b) => {
-        const valueA = a[this.sortActive as keyof User];
-        const valueB = b[this.sortActive as keyof User];
-        
-        if (typeof valueA === 'string' && typeof valueB === 'string') {
-          return this.sortDirection === 'asc' 
-            ? valueA.localeCompare(valueB)
-            : valueB.localeCompare(valueA);
-        } else {
-          return this.sortDirection === 'asc' 
-            ? (valueA as number) - (valueB as number)
-            : (valueB as number) - (valueA as number);
-        }
+        const valueA = a[sortKey];
+        const valueB = b[sortKey];
+        const comparison = typeof valueA === 'string' && typeof valueB === 'string'
+          ? valueA.localeCompare(valueB)
+          : Number(valueA) - Number(valueB);
+        return comparison * direction;
       });
     }
 
@@ -129,8 +118,8 @@ export class UserListComponent {
   }
 
   onSortChange(sort: Sort) {
-    this.sortActive = sort.active;
-    this.sortDirection = sort.direction as 'asc' | 'desc';
+    this.sortActive = sort.direction ? sort.active as keyof User : '';
+    this.sortDirection = sort.direction || 'asc';
     this.applyFilters();
   }
 
@@ -152,19 +141,18 @@ export class UserListComponent {
     this.router.navigate(['/users', id, 'edit']);
   }
 
-  deleteUser(id: string) {
-    if (confirm('Are you sure you want to delete this user?')) {
-      this.loadingService.show();
-      this.userService.deleteUser(id).subscribe({
-        next: () => {
-          this.loadUsers();
-        },
-        error: (err) => {
-          console.error('Error deleting user', err);
-          this.loadingService.hide();
-        }
-      });
-    }
+  deleteUser(user: User) {
+    this.confirmDialog.confirm({
+      title: 'Delete user',
+      message: `Are you sure you want to delete "${user.username}"? This cannot be undone.`,
+      confirmText: 'Delete'
+    }).pipe(
+      filter(Boolean),
+      switchMap(() => this.userService.deleteUser(user.userid))
+    ).subscribe(() => {
+      this.notifications.success(`User "${user.username}" deleted`);
+      this.loadUsers();
+    });
   }
 
   addUser() {
